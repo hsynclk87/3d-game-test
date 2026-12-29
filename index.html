@@ -106,7 +106,8 @@ for(let i=0;i<170;i++){
  const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.35+Math.random()*.55,2),shrubMat[i%3]);
  bush.position.set(x,.38,z);bush.scale.set(1.25,.78,1);bush.castShadow=true;scene.add(bush);
 }
-\n// Volumetric-looking distant clouds assembled from soft puffs.
+
+// Volumetric-looking distant clouds assembled from soft puffs.
 const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
 for(let i=0;i<22;i++){const cloud=new THREE.Group();cloud.position.set((Math.random()-.5)*360,42+Math.random()*32,-60-Math.random()*380);scene.add(cloud);
 for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),cloudMat),s=3+Math.random()*4;puff.scale.set(s*.95,s*.48,s*.65);puff.position.set((j-2)*3.6,Math.random()*1.2,Math.random()*2);cloud.add(puff)}}
