@@ -124,12 +124,13 @@ for(const inst of [trunkInstances,pineInstances,broadInstances]){inst.castShadow
 const signPostMat=mat(0x62686a,.58,.35),signFaceMat=new THREE.MeshStandardMaterial({color:0xe9e6d9,roughness:.52,metalness:.08});
 function addRoadSign(x,z,kind){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,2.25,10),signPostMat);pole.position.set(x,1.12,z);pole.castShadow=true;scene.add(pole);
+ const faceRotation=x<0?Math.PI/2:-Math.PI/2;
  const board=new THREE.Mesh(kind==='curve'?new THREE.BoxGeometry(.92,.72,.10):new THREE.BoxGeometry(.72,.72,.10),signFaceMat);
- board.position.set(x,2.18,z);board.castShadow=true;scene.add(board);
+ board.position.set(x,2.18,z);board.rotation.y=faceRotation;board.castShadow=true;scene.add(board);
  const border=new THREE.Mesh(new THREE.BoxGeometry(kind==='curve'?.78:.58,kind==='curve'?.58:.58,.025),mat(kind==='curve'?0xc62d26:0x245a83,.62));
- border.position.set(x,2.18,z-.06);scene.add(border);
+ border.position.set(x,2.18,z-.06);border.rotation.y=faceRotation;scene.add(border);
  const symbol=new THREE.Mesh(kind==='curve'?new THREE.TorusGeometry(.18,.055,8,18):new THREE.BoxGeometry(.20,.20,.035),mat(kind==='curve'?0x252a2c:0xf4f1e7,.5));
- symbol.position.set(x,2.18,z-.095);scene.add(symbol);
+ symbol.position.set(x,2.18,z-.095);symbol.rotation.y=faceRotation;scene.add(symbol);
 }
 addRoadSign(-9.8,-72,'curve');addRoadSign(9.8,-286,'marker');
 
