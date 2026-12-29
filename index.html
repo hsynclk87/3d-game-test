@@ -23,24 +23,90 @@ const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,700);
 scene.add(new THREE.HemisphereLight(0xe4f4ff,0x596344,2.1));
 const sun=new THREE.DirectionalLight(0xfff1d8,3.2);sun.position.set(-45,85,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;sun.shadow.bias=-.00015;scene.add(sun);
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+function makeSurfaceTexture(kind){
+ const c=document.createElement('canvas');c.width=512;c.height=512;const ctx=c.getContext('2d');
+ const ground=kind==='ground',base=ground?[91,111,62]:[48,51,53];
+ ctx.fillStyle=`rgb(${base.join(',')})`;ctx.fillRect(0,0,512,512);
+ let seed=kind==='ground'?918273:192837;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let i=0;i<42000;i++){
+  const x=rnd()*512,y=rnd()*512,r=ground?(.5+rnd()*2.2):(.4+rnd()*1.3),v=ground?Math.floor(58+rnd()*75):Math.floor(35+rnd()*36);
+  ctx.fillStyle=ground?`rgba(${v},${v+Math.floor(rnd()*18)},${Math.floor(v*.55)},${.12+rnd()*.24})`:`rgba(${v},${v},${v},${.12+rnd()*.2})`;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;
+ tex.repeat.set(ground?22:2,ground?22:34);tex.anisotropy=8;return tex;
+}
+const groundTexture=makeSurfaceTexture('ground'),roadTexture=makeSurfaceTexture('road');
 // Terrain surface with rolling elevation.
 const terrainGeo=new THREE.PlaneGeometry(650,650,120,120);terrainGeo.rotateX(-Math.PI/2);const p=terrainGeo.attributes.position;
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),flat=Math.max(0,1-Math.abs(x)/14);p.setY(i,(Math.sin(x*.035+z*.018)*2.5+Math.cos(z*.027-x*.012)*3.2+Math.sin((x+z)*.012)*4)*(1-flat*.96)-.2)}
-terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,mat(0x789d55,1));terrain.receiveShadow=true;scene.add(terrain);
+terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({map:groundTexture,color:0xffffff,roughness:1,bumpMap:groundTexture,bumpScale:.16}));terrain.receiveShadow=true;scene.add(terrain);
+// Distant mountain ridges: irregular silhouettes with layered rock/forest tones.
+function mountain(x,z,w,h,depth,color,seed){
+ const geo=new THREE.ConeGeometry(1,1,13,5);const a=geo.attributes.position;
+ for(let i=0;i<a.count;i++){const y=a.getY(i),rad=Math.hypot(a.getX(i),a.getZ(i));const n=Math.sin(i*12.989+seed)*.10+Math.cos(i*4.17+seed)*.07;a.setX(i,a.getX(i)*(1+n));a.setZ(i,a.getZ(i)*(1+n));if(y>0)a.setY(i,y+rad*n*.35)}
+ geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false}));
+ mesh.position.set(x,h*.48,z);mesh.scale.set(w,h,depth);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+}
+for(let i=0;i<18;i++){
+ const side=i%2?1:-1,z=-55-Math.floor(i/2)*42;
+ mountain(side*(95+(i%3)*24),z,34+(i%4)*13,38+(i%5)*14,27+(i%3)*10,i%3===0?0x586c58:0x71806b,i*7.31);
+}
+
 // Asphalt road, painted markings, shoulders and metal safety rails.
-const road=new THREE.Mesh(new THREE.PlaneGeometry(12.5,700),mat(0x30363b,.98));road.rotation.x=-Math.PI/2;road.position.set(0,.035,-150);road.receiveShadow=true;scene.add(road);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(12.5,700),new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:.94}));road.rotation.x=-Math.PI/2;road.position.set(0,.035,-150);road.receiveShadow=true;scene.add(road);
 for(const x of [-6.15,6.15]){const e=new THREE.Mesh(new THREE.PlaneGeometry(.2,700),mat(0xe7e2ca));e.rotation.x=-Math.PI/2;e.position.set(x,.05,-150);scene.add(e)}
 for(let z=-480;z<180;z+=9){const l=new THREE.Mesh(new THREE.PlaneGeometry(.16,4.6),mat(0xf5edcf));l.rotation.x=-Math.PI/2;l.position.set(0,.055,z);scene.add(l)}
 for(const side of [-1,1]){const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(2,700),mat(0x827d69));shoulder.rotation.x=-Math.PI/2;shoulder.position.set(side*7.2,.005,-150);scene.add(shoulder);
 for(let z=-455;z<150;z+=18){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,.75,.12),mat(0xaaa99e,.55,.25));post.position.set(side*8.15,.38,z);post.castShadow=true;scene.add(post)}
 const rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.14,610),mat(0xb7b9b5,.38,.72));rail.position.set(side*8.15,.72,-150);rail.castShadow=true;scene.add(rail)}
-// Tree groups with trunks and layered foliage.
-const proceduralNature=new THREE.Group();scene.add(proceduralNature);const trunkMat=mat(0x65462e),leaves=[mat(0x285b35),mat(0x356d3c),mat(0x4b7c42),mat(0x527f46)];
-for(let i=0;i<230;i++){const side=Math.random()<.5?-1:1,x=side*(11+Math.random()*115),z=55-Math.random()*500,s=.65+Math.random()*1.45;
-const t=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.24*s,2.5*s,8),trunkMat);t.position.set(x,1.05*s,z);t.castShadow=true;proceduralNature.add(t);
-const crown=new THREE.Group();crown.position.set(x,2.25*s,z);proceduralNature.add(crown);
-for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry((1.05-j*.12)*s,1),leaves[(i+j)%leaves.length]);c.position.set((Math.random()-.5)*.25*s,j*.55*s,(Math.random()-.5)*.25*s);c.scale.set(1,.92,1);c.castShadow=true;crown.add(c)}}
-// Volumetric-looking distant clouds assembled from soft puffs.
+// Procedural mixed woodland with fuller layered crowns and varied tree silhouettes.
+const proceduralNature=new THREE.Group();scene.add(proceduralNature);
+const trunkMat=mat(0x51402c),leafMats=[mat(0x294d30),mat(0x355d35),mat(0x466b3b),mat(0x526e40),mat(0x3e6040)];
+for(let i=0;i<260;i++){
+ const side=Math.random()<.5?-1:1,x=side*(13+Math.random()*108),z=55-Math.random()*520,s=.85+Math.random()*1.75;
+ const broad=i%4===0;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11*s,.25*s,3.8*s,9),trunkMat);
+ trunk.position.set(x,1.8*s,z);trunk.castShadow=true;proceduralNature.add(trunk);
+ const crown=new THREE.Group();crown.position.set(x,3.1*s,z);proceduralNature.add(crown);
+ if(broad){
+  for(let j=0;j<7;j++){
+   const blob=new THREE.Mesh(new THREE.SphereGeometry((.62+Math.random()*.32)*s,12,10),leafMats[(i+j)%leafMats.length]);
+   blob.position.set((Math.random()-.5)*1.25*s,(Math.random()-.25)*.95*s,(Math.random()-.5)*1.15*s);
+   blob.scale.set(1,.82+Math.random()*.38,1);blob.castShadow=true;crown.add(blob);
+  }
+ }else{
+  for(let j=0;j<4;j++){
+   const branch=new THREE.Mesh(new THREE.ConeGeometry((1.22-j*.20)*s,(1.75-j*.12)*s,11,2),leafMats[(i+j)%leafMats.length]);
+   branch.position.set((Math.random()-.5)*.12*s,j*.72*s,0);branch.castShadow=true;crown.add(branch);
+  }
+ }
+}
+
+// Roadside delineator posts and reflective markers, outside the vehicle lane.
+for(const side of [-1,1]){
+ for(let z=-475;z<175;z+=24){
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.82,8),mat(0xe4e0d4,.65));
+  pole.position.set(side*7.55,.42,z);pole.castShadow=true;scene.add(pole);
+  const reflector=new THREE.Mesh(new THREE.BoxGeometry(.13,.19,.035),mat(0xd52b22,.35,.08));
+  reflector.position.set(side*7.55,.58,z-.015);scene.add(reflector);
+ }
+}
+// Natural roadside boulders and low shrubs, kept clear of the asphalt and shoulder.
+const rockMat=[mat(0x77786e,1),mat(0x62675f,1),mat(0x8a877b,1)];
+for(let i=0;i<95;i++){
+ const side=Math.random()<.5?-1:1,x=side*(10+Math.random()*18),z=35-Math.random()*500;
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+Math.random()*1.4,1),rockMat[i%3]);
+ rock.position.set(x,.35,z);rock.scale.set(1.3,.65+Math.random()*.65,1.05);rock.rotation.set(Math.random()*.3,Math.random()*Math.PI,Math.random()*.3);rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);
+}
+const shrubMat=[mat(0x314d2c),mat(0x45623a),mat(0x5b7040)];
+for(let i=0;i<170;i++){
+ const side=Math.random()<.5?-1:1,x=side*(9.5+Math.random()*10),z=35-Math.random()*500;
+ const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.35+Math.random()*.55,2),shrubMat[i%3]);
+ bush.position.set(x,.38,z);bush.scale.set(1.25,.78,1);bush.castShadow=true;scene.add(bush);
+}
+\n// Volumetric-looking distant clouds assembled from soft puffs.
 const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
 for(let i=0;i<22;i++){const cloud=new THREE.Group();cloud.position.set((Math.random()-.5)*360,42+Math.random()*32,-60-Math.random()*380);scene.add(cloud);
 for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),cloudMat),s=3+Math.random()*4;puff.scale.set(s*.95,s*.48,s*.65);puff.position.set((j-2)*3.6,Math.random()*1.2,Math.random()*2);cloud.add(puff)}}
@@ -98,53 +164,25 @@ function setEnvironmentStatus(){
  if(environmentReady) status.textContent='GERÇEK 3D ARAÇ + CC0 ÇEVRE AKTİF';
 }
 async function loadEnvironment(){
- const results=await Promise.allSettled(Object.entries(environmentFiles).map(async([key,file])=>{
-  const gltf=await environmentLoader.loadAsync(environmentBase+file);
+ // Keep the CC0 buildings and bridge as landmark props. The original low-poly
+ // tree/rock scatter is intentionally replaced by the denser procedural woodland.
+ const keys=['cabin','barn','bridge'];
+ await Promise.allSettled(keys.map(async key=>{
+  const file=environmentFiles[key];const gltf=await environmentLoader.loadAsync(environmentBase+file);
   environmentModels[key]=gltf.scene;
  }));
- const available=Object.keys(environmentModels);
- if(!available.length){console.warn('CC0 çevre modelleri yüklenemedi; prosedürel çevre korunuyor.');return}
- const clone=(key,x,y,z,scale=1,rotation=0)=>{
-  const source=environmentModels[key];if(!source)return;
-  const obj=source.clone(true);obj.position.set(x,y,z);obj.scale.setScalar(scale);obj.rotation.y=rotation;
+ const add=(key,x,z,scale,rotation)=>{
+  const src=environmentModels[key];if(!src)return;
+  const obj=src.clone(true);obj.position.set(x,0,z);obj.scale.setScalar(scale);obj.rotation.y=rotation;
   obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});
-  scene.add(obj);return obj;
+  scene.add(obj);
  };
- const treeTypes=['pine','tallPine','broadleaf'].filter(k=>environmentModels[k]);
- if(treeTypes.length){
-  for(let i=0;i<190;i++){
-   const side=Math.random()<.5?-1:1;
-   const x=side*(13+Math.random()*105),z=48-Math.random()*520;
-   const key=treeTypes[Math.floor(Math.random()*treeTypes.length)];
-   clone(key,x,0,z,.72+Math.random()*.55,Math.random()*Math.PI*2);
-  }
-  proceduralNature.visible=false;
- }
- for(let i=0;i<76;i++){
-  const side=Math.random()<.5?-1:1,x=side*(9.5+Math.random()*8),z=45-Math.random()*500;
-  const key=Math.random()<.52?'bush':'darkBush';
-  clone(environmentModels[key]?key:'bush',x,0,z,.7+Math.random()*.65,Math.random()*Math.PI*2);
- }
- if(environmentModels.rock||environmentModels.largeRock){
-  for(let i=0;i<48;i++){
-   const side=Math.random()<.5?-1:1,x=side*(13+Math.random()*24),z=35-Math.random()*490;
-   const key=Math.random()<.72?'rock':'largeRock';
-   clone(environmentModels[key]?key:'rock',x,0,z,.65+Math.random()*.9,Math.random()*Math.PI*2);
-  }
- }
- if(environmentModels.grass){
-  for(let i=0;i<120;i++){
-   const side=Math.random()<.5?-1:1,x=side*(8.8+Math.random()*5),z=35-Math.random()*500;
-   clone('grass',x,0,z,.65+Math.random()*.8,Math.random()*Math.PI*2);
-  }
- }
- if(environmentModels.cabin)clone('cabin',-37,0,-215,1.05,.55);
- if(environmentModels.barn)clone('barn',39,0,-355,1.15,-.35);
- if(environmentModels.bridge)clone('bridge',34,0,-115,1,Math.PI/2);
+ add('cabin',-39,-220,1.12,.55);
+ add('barn',43,-365,1.18,-.35);
+ add('bridge',37,-118,1.0,Math.PI/2);
  environmentReady=true;setEnvironmentStatus();
- console.info('CC0 çevre modelleri hazır:',available.join(', '),'başarısız:',results.filter(x=>x.status==='rejected').length);
 }
-loadEnvironment().catch(error=>console.error('CC0 çevre yükleme hatası:',error));
+loadEnvironment().catch(error=>console.warn('Çevre simgeleri yüklenemedi; prosedürel sahne kullanılacak.',error));
 
 const keys={};
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reset();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
