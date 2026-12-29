@@ -10,10 +10,11 @@
 <div id="hud"><div>3D SÜRÜŞ TESTİ</div><div id="speed">0 km/h</div><div id="hint">W / ↑ Gaz · S / ↓ Fren<br>A / ← Sola · D / → Sağa<br>Boşluk: El freni · R: Sıfırla</div></div>
 <div id="status">GERÇEK 3D ARAÇ YÜKLENİYOR</div><div id="touch"><button data-key="ArrowLeft">←</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div>
 <canvas id="game"></canvas>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import RAPIER from 'rapier';
 const canvas=document.querySelector('#game');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -145,19 +146,202 @@ async function loadEnvironment(){
 }
 loadEnvironment().catch(error=>console.error('CC0 çevre yükleme hatası:',error));
 
-const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reset();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reset();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k.toLowerCase()]=true});['pointerup','pointerleave','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k.toLowerCase()]=false))});
-let speed=0,heading=0;function reset(){speed=0;heading=0;car.position.set(0,0,8);car.rotation.y=0}
+
+const PHYSICS_DT=1/60;
+const wheelSpecs=[
+ {x:-.78,z:-1.28,front:true,drive:false},
+ {x:.78,z:-1.28,front:true,drive:false},
+ {x:-.78,z:1.28,front:false,drive:true},
+ {x:.78,z:1.28,front:false,drive:true}
+];
+const wheelRadius=.34,suspensionRest=.30,suspensionMax=.92;
+const springK=34000,damperC=4400;
+const chassisHalf={x:1.0,y:.42,z:2.08};
+let physicsWorld=null,chassisBody=null,physicsReady=false,physicsFailed=false;
+let speed=0,heading=0,physicsAccumulator=0;
 const clock=new THREE.Clock(),camTarget=new THREE.Vector3();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),forward=keys.w||keys.arrowup,back=keys.s||keys.arrowdown,left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright;
-if(forward)speed+=17*dt;else if(back)speed-=25*dt;else speed*=Math.pow(.986,dt*60);
-speed=THREE.MathUtils.clamp(speed,-10,42);if(keys[' '])speed*=Math.pow(.9,dt*60);
-const steer=(right?1:0)-(left?1:0);heading+=steer*dt*(1.48*Math.min(Math.abs(speed)/7,1.35))*Math.sign(speed||1);
-car.rotation.y=heading;car.position.x-=Math.sin(heading)*speed*dt;car.position.z-=Math.cos(heading)*speed*dt;car.position.x=THREE.MathUtils.clamp(car.position.x,-120,120);
-wheels.forEach(w=>w.rotation.x+=speed*dt*1.9);if(modelWheels.length)modelWheels.forEach(w=>w.rotation.y+=speed*dt*2.2);
-camTarget.set(car.position.x+Math.sin(heading)*8,5.4,car.position.z+Math.cos(heading)*8);camera.position.lerp(camTarget,.085);camera.lookAt(car.position.x,1.05,car.position.z-3.2);
-document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';if(vehicleMixer)vehicleMixer.update(dt);renderer.render(scene,camera)}
+const bodyQuaternion=new THREE.Quaternion();
+const upAxis=new THREE.Vector3(0,1,0);
+const downRay={x:0,y:-1,z:0};
+const tempForward=new THREE.Vector3(),tempRight=new THREE.Vector3();
+const tempR=new THREE.Vector3(),tempPoint=new THREE.Vector3(),tempOrigin=new THREE.Vector3();
+const tempVelocity=new THREE.Vector3(),tempAngular=new THREE.Vector3(),tempImpulse=new THREE.Vector3();
+const wheelSpin=[0,0,0,0];
+
+function reset(){
+ if(chassisBody){
+  chassisBody.setTranslation({x:0,y:.82,z:8},true);
+  chassisBody.setRotation({x:0,y:0,z:0,w:1},true);
+  chassisBody.setLinvel({x:0,y:0,z:0},true);
+  chassisBody.setAngvel({x:0,y:0,z:0},true);
+ }
+ speed=0;heading=0;physicsAccumulator=0;
+}
+function crossInto(a,b,out){
+ out.set(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+ return out;
+}
+function toRapier(v){return {x:v.x,y:v.y,z:v.z};}
+
+async function initPhysics(){
+ try{
+  document.querySelector('#status').textContent='RAPIER FİZİK MOTORU YÜKLENİYOR';
+  await RAPIER.init();
+  physicsWorld=new RAPIER.World({x:0,y:-9.81,z:0});
+  physicsWorld.timestep=PHYSICS_DT;
+  physicsWorld.integrationParameters.numSolverIterations=8;
+
+  // Static collision floor follows the flat road and the surrounding terrain.
+  const terrainBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.24,-150));
+  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(325,.24,325).setFriction(.95),terrainBody);
+  const roadBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.01,-150));
+  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(6.25,.08,350).setFriction(1.15),roadBody);
+
+  // Solid roadside barriers: real chassis collision, not a visual boundary clamp.
+  for(const side of [-1,1]){
+   const barrier=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(side*8.05,.72,-150));
+   physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(.14,.72,305).setFriction(.65).setRestitution(.08),barrier);
+  }
+
+  const bodyDesc=RAPIER.RigidBodyDesc.dynamic()
+   .setTranslation(0,.82,8)
+   .setLinearDamping(.035)
+   .setAngularDamping(.72)
+   .setCanSleep(false)
+   .setCcdEnabled(true);
+  chassisBody=physicsWorld.createRigidBody(bodyDesc);
+  const chassisCollider=RAPIER.ColliderDesc.cuboid(chassisHalf.x,chassisHalf.y,chassisHalf.z)
+   .setDensity(285)
+   .setFriction(.55)
+   .setRestitution(.04);
+  physicsWorld.createCollider(chassisCollider,chassisBody);
+  chassisBody.setAdditionalSolverIterations(6);
+  physicsReady=true;
+  document.querySelector('#status').textContent='RAPIER FİZİK AKTİF · 4X SÜSPANSİYON';
+  console.info('Rapier physics initialized: dynamic chassis, 4 raycast suspension points, tire forces and collision barriers.');
+ }catch(error){
+  physicsFailed=true;
+  document.querySelector('#status').textContent='FİZİK MOTORU YÜKLENEMEDİ';
+  console.error('Rapier başlatılamadı:',error);
+ }
+}
+
+function physicsStep(dt){
+ if(!physicsReady||!chassisBody)return;
+ const throttle=(keys.w||keys.arrowup)?1:0;
+ const brake=(keys.s||keys.arrowdown)?1:0;
+ const steerInput=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ const handbrake=!!keys[' '];
+ const bp=chassisBody.translation(),br=chassisBody.rotation();
+ bodyQuaternion.set(br.x,br.y,br.z,br.w);
+ const linear=chassisBody.linvel(),angular=chassisBody.angvel();
+ tempForward.set(0,0,-1).applyQuaternion(bodyQuaternion);
+ tempRight.set(1,0,0).applyQuaternion(bodyQuaternion);
+ const signedSpeed=linear.x*tempForward.x+linear.y*tempForward.y+linear.z*tempForward.z;
+ const steerAngle=steerInput*.50*THREE.MathUtils.clamp(1-Math.abs(signedSpeed)/62,.38,1);
+ const engineFade=THREE.MathUtils.clamp(1-Math.abs(signedSpeed)/58,.18,1);
+ const engineForce=8200*engineFade*throttle;
+ let groundedWheels=0;
+
+ for(let i=0;i<wheelSpecs.length;i++){
+  const spec=wheelSpecs[i];
+  tempOrigin.set(spec.x,-.12,spec.z).applyQuaternion(bodyQuaternion).add(new THREE.Vector3(bp.x,bp.y,bp.z));
+  const ray=new RAPIER.Ray(toRapier(tempOrigin),downRay);
+  const hit=physicsWorld.castRayAndGetNormal(ray,suspensionMax,true,undefined,undefined,undefined,chassisBody);
+  if(!hit)continue;
+  const travel=hit.timeOfImpact;
+  if(travel>wheelRadius+suspensionRest+.12)continue;
+  groundedWheels++;
+  tempPoint.set(tempOrigin.x,tempOrigin.y-travel,tempOrigin.z);
+
+  // Suspension spring + damper impulse at the wheel mount.
+  tempR.copy(tempPoint).sub(new THREE.Vector3(bp.x,bp.y,bp.z));
+  tempAngular.set(angular.x,angular.y,angular.z);
+  crossInto(tempAngular,tempR,tempVelocity);
+  tempVelocity.add(new THREE.Vector3(linear.x,linear.y,linear.z));
+  const suspensionLength=Math.max(0,travel-wheelRadius);
+  const compression=THREE.MathUtils.clamp(suspensionRest-suspensionLength,0,suspensionRest);
+  const springForce=THREE.MathUtils.clamp(compression*springK-tempVelocity.y*damperC,0,19000);
+  chassisBody.applyImpulseAtPoint({x:0,y:springForce*dt,z:0},toRapier(tempPoint),true);
+
+  // Front wheel steering changes the tire force direction.
+  const wheelForward=tempForward.clone();
+  const wheelRight=tempRight.clone();
+  if(spec.front){
+   wheelForward.applyAxisAngle(upAxis,steerAngle);
+   wheelRight.applyAxisAngle(upAxis,steerAngle);
+  }
+  const pointVelocity=tempVelocity;
+  const lateralSpeed=pointVelocity.dot(wheelRight);
+  const longitudinalSpeed=pointVelocity.dot(wheelForward);
+  const normalLoad=Math.max(0,springForce);
+  const grip=THREE.MathUtils.clamp(normalLoad*1.12,0,15000);
+  const lateralForce=THREE.MathUtils.clamp(-lateralSpeed*5200,-grip,grip);
+  let longitudinalForce=0;
+  if(spec.drive)longitudinalForce+=engineForce*.5;
+  if(brake>0)longitudinalForce-=Math.sign(longitudinalSpeed)*Math.min(Math.abs(longitudinalSpeed)*4600,brake*7200);
+  if(handbrake&&!spec.front)longitudinalForce-=Math.sign(longitudinalSpeed)*Math.min(Math.abs(longitudinalSpeed)*6200,8500);
+  longitudinalForce-=longitudinalSpeed*32;
+  longitudinalForce=THREE.MathUtils.clamp(longitudinalForce,-grip,grip);
+
+  tempImpulse.copy(wheelRight).multiplyScalar(lateralForce*dt)
+   .addScaledVector(wheelForward,longitudinalForce*dt);
+  chassisBody.applyImpulseAtPoint(toRapier(tempImpulse),toRapier(tempPoint),true);
+
+  wheelSpin[i]+=longitudinalSpeed*dt/wheelRadius;
+ }
+
+ // Aerodynamic drag and a small rolling resistance independent of tire contact.
+ const planarSpeed=Math.hypot(linear.x,linear.z);
+ if(planarSpeed>.05){
+  const dragScale=-(.42*planarSpeed+.018*planarSpeed*planarSpeed)*dt/Math.max(planarSpeed,.001);
+  chassisBody.applyImpulse({x:linear.x*dragScale,y:0,z:linear.z*dragScale},true);
+ }
+ physicsWorld.step();
+
+ const p=chassisBody.translation(),q=chassisBody.rotation();
+ car.position.set(p.x,p.y-.72,p.z);
+ car.quaternion.set(q.x,q.y,q.z,q.w);
+ heading=car.rotation.y;
+ const v=chassisBody.linvel();
+ speed=v.x*tempForward.x+v.z*tempForward.z;
+ document.querySelector('#speed').textContent=Math.round(Math.hypot(v.x,v.z)*3.6)+' km/h';
+ wheels.forEach((wheel,i)=>{
+  wheel.rotation.x=wheelSpin[i];
+  if(i<2)wheel.rotation.y=steerAngle;
+ });
+ if(modelWheels.length)modelWheels.forEach(w=>w.rotation.y+=speed*dt/ wheelRadius);
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+ const frameDt=Math.min(clock.getDelta(),.05);
+ if(physicsReady){
+  physicsAccumulator=Math.min(physicsAccumulator+frameDt,.12);
+  while(physicsAccumulator>=PHYSICS_DT){
+   physicsStep(PHYSICS_DT);
+   physicsAccumulator-=PHYSICS_DT;
+  }
+ }
+ if(chassisBody){
+  const p=chassisBody.translation(),q=chassisBody.rotation();
+  const yaw=new THREE.Euler().setFromQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w),'YXZ').y;
+  camTarget.set(p.x+Math.sin(yaw)*8,p.y+4.9,p.z+Math.cos(yaw)*8);
+  camera.position.lerp(camTarget,.085);
+  camera.lookAt(p.x,p.y-.05,p.z-3.1);
+ }else{
+  camTarget.set(car.position.x,5.4,car.position.z+8);
+  camera.position.lerp(camTarget,.085);
+  camera.lookAt(car.position.x,1.05,car.position.z-3.2);
+ }
+ if(vehicleMixer)vehicleMixer.update(frameDt);
+ renderer.render(scene,camera);
+}
+initPhysics();
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
 </script></body></html>
