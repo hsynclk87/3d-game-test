@@ -34,10 +34,10 @@ for(const side of [-1,1]){const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(
 for(let z=-455;z<150;z+=18){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,.75,.12),mat(0xaaa99e,.55,.25));post.position.set(side*8.15,.38,z);post.castShadow=true;scene.add(post)}
 const rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.14,610),mat(0xb7b9b5,.38,.72));rail.position.set(side*8.15,.72,-150);rail.castShadow=true;scene.add(rail)}
 // Tree groups with trunks and layered foliage.
-const trunkMat=mat(0x65462e),leaves=[mat(0x285b35),mat(0x356d3c),mat(0x4b7c42),mat(0x527f46)];
+const proceduralNature=new THREE.Group();scene.add(proceduralNature);const trunkMat=mat(0x65462e),leaves=[mat(0x285b35),mat(0x356d3c),mat(0x4b7c42),mat(0x527f46)];
 for(let i=0;i<230;i++){const side=Math.random()<.5?-1:1,x=side*(11+Math.random()*115),z=55-Math.random()*500,s=.65+Math.random()*1.45;
-const t=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.24*s,2.5*s,8),trunkMat);t.position.set(x,1.05*s,z);t.castShadow=true;scene.add(t);
-const crown=new THREE.Group();crown.position.set(x,2.25*s,z);scene.add(crown);
+const t=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.24*s,2.5*s,8),trunkMat);t.position.set(x,1.05*s,z);t.castShadow=true;proceduralNature.add(t);
+const crown=new THREE.Group();crown.position.set(x,2.25*s,z);proceduralNature.add(crown);
 for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry((1.05-j*.12)*s,1),leaves[(i+j)%leaves.length]);c.position.set((Math.random()-.5)*.25*s,j*.55*s,(Math.random()-.5)*.25*s);c.scale.set(1,.92,1);c.castShadow=true;crown.add(c)}}
 // Volumetric-looking distant clouds assembled from soft puffs.
 const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
@@ -80,6 +80,70 @@ new GLTFLoader().load(vehicleURL,(gltf)=>{
  console.error('GLB araç yüklenemedi; yedek araç kullanılacak.',error);
  document.querySelector('#status').textContent='YEDEK 3D ARAÇ AKTİF';
 });
+
+// Free CC0 environment models from Kayque Rotondo's Nature & Countryside pack.
+// The source files are fetched as GLB directly from GitHub; no conversion is required.
+const environmentBase='https://raw.githubusercontent.com/kayquer/nature-countryside-low-poly-3d-models/b0a362a284ca48d5d4dd2e6036de2ac5468183c2/models/';
+const environmentLoader=new GLTFLoader();
+const environmentFiles={
+ pine:'pine_tree.glb', tallPine:'pine_tree_tall.glb', broadleaf:'broadleaf_tree.glb',
+ bush:'bush_green.glb', darkBush:'bush_dark.glb', rock:'rock.glb', largeRock:'rock_large.glb',
+ grass:'grass_tuft_green.glb', bridge:'stone_arch_bridge.glb', cabin:'country_cabin.glb', barn:'barn.glb'
+};
+const environmentModels={};
+let environmentReady=false;
+function setEnvironmentStatus(){
+ const status=document.querySelector('#status');
+ if(environmentReady) status.textContent='GERÇEK 3D ARAÇ + CC0 ÇEVRE AKTİF';
+}
+async function loadEnvironment(){
+ const results=await Promise.allSettled(Object.entries(environmentFiles).map(async([key,file])=>{
+  const gltf=await environmentLoader.loadAsync(environmentBase+file);
+  environmentModels[key]=gltf.scene;
+ }));
+ const available=Object.keys(environmentModels);
+ if(!available.length){console.warn('CC0 çevre modelleri yüklenemedi; prosedürel çevre korunuyor.');return}
+ const clone=(key,x,y,z,scale=1,rotation=0)=>{
+  const source=environmentModels[key];if(!source)return;
+  const obj=source.clone(true);obj.position.set(x,y,z);obj.scale.setScalar(scale);obj.rotation.y=rotation;
+  obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});
+  scene.add(obj);return obj;
+ };
+ const treeTypes=['pine','tallPine','broadleaf'].filter(k=>environmentModels[k]);
+ if(treeTypes.length){
+  for(let i=0;i<190;i++){
+   const side=Math.random()<.5?-1:1;
+   const x=side*(13+Math.random()*105),z=48-Math.random()*520;
+   const key=treeTypes[Math.floor(Math.random()*treeTypes.length)];
+   clone(key,x,0,z,.72+Math.random()*.55,Math.random()*Math.PI*2);
+  }
+  proceduralNature.visible=false;
+ }
+ for(let i=0;i<76;i++){
+  const side=Math.random()<.5?-1:1,x=side*(9.5+Math.random()*8),z=45-Math.random()*500;
+  const key=Math.random()<.52?'bush':'darkBush';
+  clone(environmentModels[key]?key:'bush',x,0,z,.7+Math.random()*.65,Math.random()*Math.PI*2);
+ }
+ if(environmentModels.rock||environmentModels.largeRock){
+  for(let i=0;i<48;i++){
+   const side=Math.random()<.5?-1:1,x=side*(13+Math.random()*24),z=35-Math.random()*490;
+   const key=Math.random()<.72?'rock':'largeRock';
+   clone(environmentModels[key]?key:'rock',x,0,z,.65+Math.random()*.9,Math.random()*Math.PI*2);
+  }
+ }
+ if(environmentModels.grass){
+  for(let i=0;i<120;i++){
+   const side=Math.random()<.5?-1:1,x=side*(8.8+Math.random()*5),z=35-Math.random()*500;
+   clone('grass',x,0,z,.65+Math.random()*.8,Math.random()*Math.PI*2);
+  }
+ }
+ if(environmentModels.cabin)clone('cabin',-37,0,-215,1.05,.55);
+ if(environmentModels.barn)clone('barn',39,0,-355,1.15,-.35);
+ if(environmentModels.bridge)clone('bridge',34,0,-115,1,Math.PI/2);
+ environmentReady=true;setEnvironmentStatus();
+ console.info('CC0 çevre modelleri hazır:',available.join(', '),'başarısız:',results.filter(x=>x.status==='rejected').length);
+}
+loadEnvironment().catch(error=>console.error('CC0 çevre yükleme hatası:',error));
 
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reset();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
