@@ -198,8 +198,8 @@ async function initPhysics(){
   // Static collision floor follows the flat road and the surrounding terrain.
   const terrainBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.24,-150));
   physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(325,.24,325).setFriction(.95),terrainBody);
-  const roadBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.01,-150));
-  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(6.25,.08,350).setFriction(1.15),roadBody);
+  const roadBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.035,-150));
+  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(6.25,.07,350).setFriction(1.15),roadBody);
 
   // Solid roadside barriers: real chassis collision, not a visual boundary clamp.
   for(const side of [-1,1]){
