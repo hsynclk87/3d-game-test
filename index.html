@@ -52,10 +52,28 @@ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),flat=Math.max(0,1-Math.
 terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({map:groundTexture,color:0xffffff,roughness:1,bumpMap:groundTexture,bumpScale:.16}));terrain.receiveShadow=true;scene.add(terrain);
 // Distant mountain ridges: irregular silhouettes with layered rock/forest tones.
 function mountain(x,z,w,h,depth,color,seed){
- const geo=new THREE.ConeGeometry(1,1,13,5);const a=geo.attributes.position;
- for(let i=0;i<a.count;i++){const y=a.getY(i),rad=Math.hypot(a.getX(i),a.getZ(i));const n=Math.sin(i*12.989+seed)*.10+Math.cos(i*4.17+seed)*.07;a.setX(i,a.getX(i)*(1+n));a.setZ(i,a.getZ(i)*(1+n));if(y>0)a.setY(i,y+rad*n*.35)}
- geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false}));
- mesh.position.set(x,h*.48,z);mesh.scale.set(w,h,depth);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+ const segments=44,rings=13,positions=[],colors=[],indices=[];
+ const baseColor=new THREE.Color(color),rockColor=new THREE.Color(0x777d78),peakColor=new THREE.Color(0xb8b8aa);
+ for(let r=0;r<=rings;r++){
+  const t=r/rings,baseRadius=Math.pow(1-t,.88);
+  for(let a=0;a<=segments;a++){
+   const angle=a/segments*Math.PI*2;
+   const ridge=1+Math.sin(angle*3+seed)*.13+Math.sin(angle*7+seed*1.7)*.055+Math.cos(angle*11+seed)*.025;
+   const radius=baseRadius*ridge;
+   const peakWave=Math.sin(angle*4+seed)*.045*baseRadius;
+   positions.push(Math.cos(angle)*radius,Math.max(0,t+peakWave),Math.sin(angle)*radius);
+   const blend=THREE.MathUtils.smoothstep(t,.42,.78);
+   const c=baseColor.clone().lerp(rockColor,blend).lerp(peakColor,THREE.MathUtils.smoothstep(t,.84,1));
+   const variation=.94+(.06*Math.sin(angle*9+seed)*baseRadius);
+   colors.push(c.r*variation,c.g*variation,c.b*variation);
+   if(r<rings&&a<segments){
+    const i=r*(segments+1)+a;indices.push(i,i+segments+1,i+1,i+1,i+segments+1,i+segments+2);
+   }
+  }
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:false}));
+ mesh.position.set(x,0,z);mesh.scale.set(w,h,depth);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
 }
 for(let i=0;i<18;i++){
  const side=i%2?1:-1,z=-55-Math.floor(i/2)*42;
@@ -63,7 +81,7 @@ for(let i=0;i<18;i++){
 }
 
 // Asphalt road, painted markings, shoulders and metal safety rails.
-const road=new THREE.Mesh(new THREE.PlaneGeometry(12.5,700),new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:.94}));road.rotation.x=-Math.PI/2;road.position.set(0,.035,-150);road.receiveShadow=true;scene.add(road);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(12.5,700),new THREE.MeshStandardMaterial({map:roadTexture,bumpMap:roadTexture,bumpScale:.035,color:0xffffff,roughness:.96}));road.rotation.x=-Math.PI/2;road.position.set(0,.035,-150);road.receiveShadow=true;scene.add(road);
 for(const x of [-6.15,6.15]){const e=new THREE.Mesh(new THREE.PlaneGeometry(.2,700),mat(0xe7e2ca));e.rotation.x=-Math.PI/2;e.position.set(x,.05,-150);scene.add(e)}
 for(let z=-480;z<180;z+=9){const l=new THREE.Mesh(new THREE.PlaneGeometry(.16,4.6),mat(0xf5edcf));l.rotation.x=-Math.PI/2;l.position.set(0,.055,z);scene.add(l)}
 for(const side of [-1,1]){const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(2,700),mat(0x827d69));shoulder.rotation.x=-Math.PI/2;shoulder.position.set(side*7.2,.005,-150);scene.add(shoulder);
@@ -100,6 +118,20 @@ for(let i=0;i<260;i++){
 trunkInstances.count=trunkIndex;pineInstances.count=pineIndex;broadInstances.count=broadIndex;
 for(const inst of [trunkInstances,pineInstances,broadInstances]){inst.castShadow=true;inst.receiveShadow=true;inst.instanceMatrix.needsUpdate=true;proceduralNature.add(inst)}
 
+
+
+// Reflective warning signs and kilometre markers add roadside scale and identity.
+const signPostMat=mat(0x62686a,.58,.35),signFaceMat=new THREE.MeshStandardMaterial({color:0xe9e6d9,roughness:.52,metalness:.08});
+function addRoadSign(x,z,kind){
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,2.25,10),signPostMat);pole.position.set(x,1.12,z);pole.castShadow=true;scene.add(pole);
+ const board=new THREE.Mesh(kind==='curve'?new THREE.BoxGeometry(.92,.72,.10):new THREE.BoxGeometry(.72,.72,.10),signFaceMat);
+ board.position.set(x,2.18,z);board.castShadow=true;scene.add(board);
+ const border=new THREE.Mesh(new THREE.BoxGeometry(kind==='curve'?.78:.58,kind==='curve'?.58:.58,.025),mat(kind==='curve'?0xc62d26:0x245a83,.62));
+ border.position.set(x,2.18,z-.06);scene.add(border);
+ const symbol=new THREE.Mesh(kind==='curve'?new THREE.TorusGeometry(.18,.055,8,18):new THREE.BoxGeometry(.20,.20,.035),mat(kind==='curve'?0x252a2c:0xf4f1e7,.5));
+ symbol.position.set(x,2.18,z-.095);scene.add(symbol);
+}
+addRoadSign(-9.8,-72,'curve');addRoadSign(9.8,-286,'marker');
 
 // Reflector posts, rocks and shrubs use instancing to reduce CPU/GPU draw overhead.
 const postGeometry=new THREE.CylinderGeometry(.055,.075,.82,8),postInstances=new THREE.InstancedMesh(postGeometry,mat(0xe4e0d4,.65),56);
