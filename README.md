@@ -1,16 +1,22 @@
-# 3D Game Test
+# 3D Sürüş Testi
 
-Tarayıcıda çalışan küçük Three.js sürüş prototipi.
+Tarayıcı tabanlı Three.js sürüş prototipi. Kurulum gerekmez.
 
 ## Çalıştırma
-Bu proje statik web uygulamasıdır. `index.html` dosyasını statik site olarak yayınlayın.
+[Oyunu aç](https://threed-game-test.onrender.com)
 
 ## Kontroller
-- W / Yukarı: Gaz
-- S / Aşağı: Fren ve geri
-- A / Sol: Sola
-- D / Sağ: Sağa
-- Boşluk: El freni
-- R: Aracı sıfırla
+- **W / ↑:** Gaz
+- **S / ↓:** Fren / geri
+- **A / ←, D / →:** Direksiyon
+- **Space:** El freni
+- **R:** Aracı sıfırla
 
-Three.js, jsDelivr üzerinden ES module olarak yüklenir.
+## 3D araç varlığı
+Oyunda, ayrı gövde, kokpit, cam, mekanik ve tekerlek parçaları ile animasyon klipleri içeren **Spectral GT RS** GLB modeli kullanılır. Model CC0 1.0 kamu malı lisansıyla yayımlanmıştır; oyun tarafından sabitlenmiş GitHub commit adresinden yüklenir.
+
+- Model kaynağı: https://github.com/JaronKBragg7337/spectral-gt-rs
+- Lisans: CC0 1.0 Universal
+- Model: https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb
+
+Model yüklenemezse önceki prosedürel araç otomatik olarak görünür kalır.
