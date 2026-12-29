@@ -93,7 +93,7 @@ const steer=(right?1:0)-(left?1:0);heading+=steer*dt*(1.48*Math.min(Math.abs(spe
 car.rotation.y=heading;car.position.x-=Math.sin(heading)*speed*dt;car.position.z-=Math.cos(heading)*speed*dt;car.position.x=THREE.MathUtils.clamp(car.position.x,-120,120);
 wheels.forEach(w=>w.rotation.x+=speed*dt*1.9);if(modelWheels.length)modelWheels.forEach(w=>w.rotation.y+=speed*dt*2.2);
 camTarget.set(car.position.x+Math.sin(heading)*8,5.4,car.position.z+Math.cos(heading)*8);camera.position.lerp(camTarget,.085);camera.lookAt(car.position.x,1.05,car.position.z-3.2);
-document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';renderer.render(scene,camera)}
+document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';if(vehicleMixer)vehicleMixer.update(dt);renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
 </script></body></html>
