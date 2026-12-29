@@ -8,11 +8,12 @@
 @media(max-width:600px){#hud{left:10px;top:10px;min-width:155px;padding:10px 12px}#speed{font-size:26px}#hint{font-size:10px}#status{right:10px;top:10px;font-size:10px}}
 </style></head><body>
 <div id="hud"><div>3D SÜRÜŞ TESTİ</div><div id="speed">0 km/h</div><div id="hint">W / ↑ Gaz · S / ↓ Fren<br>A / ← Sola · D / → Sağa<br>Boşluk: El freni · R: Sıfırla</div></div>
-<div id="status">GELİŞTİRİLMİŞ 3D SAHNE</div><div id="touch"><button data-key="ArrowLeft">←</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div>
+<div id="status">GERÇEK 3D ARAÇ YÜKLENİYOR</div><div id="touch"><button data-key="ArrowLeft">←</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div>
 <canvas id="game"></canvas>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const canvas=document.querySelector('#game');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -43,20 +44,43 @@ const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
 for(let i=0;i<22;i++){const cloud=new THREE.Group();cloud.position.set((Math.random()-.5)*360,42+Math.random()*32,-60-Math.random()*380);scene.add(cloud);
 for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),cloudMat),s=3+Math.random()*4;puff.scale.set(s*.95,s*.48,s*.65);puff.position.set((j-2)*3.6,Math.random()*1.2,Math.random()*2);cloud.add(puff)}}
 // Detailed car body, glass, trim, bumpers, lamps, mirrors and wheels.
-const car=new THREE.Group();scene.add(car);
+const car=new THREE.Group();scene.add(car);const fallbackCar=new THREE.Group();car.add(fallbackCar);
 const paint=new THREE.MeshStandardMaterial({color:0xb81720,metalness:.62,roughness:.27}),trim=mat(0x171b20,.36,.45),glass=new THREE.MeshStandardMaterial({color:0x172b38,metalness:.32,roughness:.13}),chrome=mat(0xb9c2c8,.22,.85),rubber=mat(0x101214,.96),headlamp=new THREE.MeshStandardMaterial({color:0xfff4d2,emissive:0xffd98b,emissiveIntensity:1.1});
 function box(parent,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-box(car,2,.48,4.25,paint,0,.79,0);box(car,1.93,.27,1.2,paint,0,1.03,-1.48);box(car,1.9,.25,1,paint,0,1.02,1.58);
-box(car,1.57,.78,1.95,glass,0,1.42,.22);box(car,1.49,.12,1.7,paint,0,1.85,.22);
-box(car,1.72,.12,.12,chrome,0,.68,-2.14);box(car,1.72,.12,.12,chrome,0,.68,2.14);box(car,1.22,.25,.07,trim,0,.88,-2.17);
-for(const x of [-.68,-.34,0,.34,.68])box(car,.08,.19,.035,chrome,x,.88,-2.215);
-for(const x of [-.72,.72]){box(car,.48,.22,.08,headlamp,x,1.02,-2.16);box(car,.42,.18,.07,mat(0xe21c24),x,1.02,2.16);const m=box(car,.22,.14,.32,paint,x*1.35,1.37,-.42);m.rotation.y=x>0?-.12:.12}
-const wheels=[];for(const x of [-1,1])for(const z of [-1.38,1.38]){const w=new THREE.Group();w.position.set(x,.48,z);car.add(w);
+box(fallbackCar,2,.48,4.25,paint,0,.79,0);box(fallbackCar,1.93,.27,1.2,paint,0,1.03,-1.48);box(fallbackCar,1.9,.25,1,paint,0,1.02,1.58);
+box(fallbackCar,1.57,.78,1.95,glass,0,1.42,.22);box(fallbackCar,1.49,.12,1.7,paint,0,1.85,.22);
+box(fallbackCar,1.72,.12,.12,chrome,0,.68,-2.14);box(fallbackCar,1.72,.12,.12,chrome,0,.68,2.14);box(fallbackCar,1.22,.25,.07,trim,0,.88,-2.17);
+for(const x of [-.68,-.34,0,.34,.68])box(fallbackCar,.08,.19,.035,chrome,x,.88,-2.215);
+for(const x of [-.72,.72]){box(fallbackCar,.48,.22,.08,headlamp,x,1.02,-2.16);box(fallbackCar,.42,.18,.07,mat(0xe21c24),x,1.02,2.16);const m=box(fallbackCar,.22,.14,.32,paint,x*1.35,1.37,-.42);m.rotation.y=x>0?-.12:.12}
+const wheels=[];for(const x of [-1,1])for(const z of [-1.38,1.38]){const w=new THREE.Group();w.position.set(x,.48,z);fallbackCar.add(w);
 const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.27,28),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;w.add(tire);
 const hub=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.285,24),chrome);hub.rotation.z=Math.PI/2;w.add(hub);
 const cap=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.292,20),trim);cap.rotation.z=Math.PI/2;w.add(cap);wheels.push(w)}
-for(const x of [-1.015,1.015])box(car,.09,.18,2.35,trim,x,.48,0);
+for(const x of [-1.015,1.015])box(fallbackCar,.09,.18,2.35,trim,x,.48,0);
 car.position.set(0,0,8);
+const modelWheels=[];
+let vehicleMixer=null;
+const vehicleURL='https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb';
+new GLTFLoader().load(vehicleURL,(gltf)=>{
+ const vehicle=gltf.scene;
+ vehicle.rotation.y=Math.PI/2;
+ const bounds=new THREE.Box3().setFromObject(vehicle);
+ const center=bounds.getCenter(new THREE.Vector3());
+ vehicle.position.set(-center.x,-bounds.min.y,-center.z);
+ vehicle.traverse(o=>{
+  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
+  const n=o.name.toLowerCase();
+  if(n.includes('wheel')||n.includes('tire'))modelWheels.push(o);
+ });
+ car.add(vehicle);
+ fallbackCar.visible=false;
+ if(gltf.animations&&gltf.animations.length)vehicleMixer=new THREE.AnimationMixer(vehicle);
+ document.querySelector('#status').textContent='GERÇEK 3D ARAÇ AKTİF · CC0';
+},undefined,(error)=>{
+ console.error('GLB araç yüklenemedi; yedek araç kullanılacak.',error);
+ document.querySelector('#status').textContent='YEDEK 3D ARAÇ AKTİF';
+});
+
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reset();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k.toLowerCase()]=true});['pointerup','pointerleave','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k.toLowerCase()]=false))});
@@ -67,7 +91,7 @@ if(forward)speed+=17*dt;else if(back)speed-=25*dt;else speed*=Math.pow(.986,dt*6
 speed=THREE.MathUtils.clamp(speed,-10,42);if(keys[' '])speed*=Math.pow(.9,dt*60);
 const steer=(right?1:0)-(left?1:0);heading+=steer*dt*(1.48*Math.min(Math.abs(speed)/7,1.35))*Math.sign(speed||1);
 car.rotation.y=heading;car.position.x-=Math.sin(heading)*speed*dt;car.position.z-=Math.cos(heading)*speed*dt;car.position.x=THREE.MathUtils.clamp(car.position.x,-120,120);
-wheels.forEach(w=>w.rotation.x+=speed*dt*1.9);
+wheels.forEach(w=>w.rotation.x+=speed*dt*1.9);if(modelWheels.length)modelWheels.forEach(w=>w.rotation.y+=speed*dt*2.2);
 camTarget.set(car.position.x+Math.sin(heading)*8,5.4,car.position.z+Math.cos(heading)*8);camera.position.lerp(camTarget,.085);camera.lookAt(car.position.x,1.05,car.position.z-3.2);
 document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';renderer.render(scene,camera)}
 animate();
