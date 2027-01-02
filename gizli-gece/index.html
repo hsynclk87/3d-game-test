@@ -35,6 +35,12 @@ const fill=new THREE.PointLight(0x8875bb,23,12);fill.position.set(4,3,-3);scene.
 function mat(color,rough=.75,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
 function cube(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
 const floor=cube(14,.25,14,mat(0x554452),0,-.16,0);
+// CC0 wood texture from Poly Haven (Wood Floor, 1K diffuse).
+const texLoader=new THREE.TextureLoader();
+texLoader.load('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_diff_1k.jpg',tex=>{
+  tex.colorSpace=THREE.SRGBColorSpace; tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.repeat.set(3,3); floor.material.map=tex; floor.material.color.set(0xffffff); floor.material.needsUpdate=true;
+},undefined,err=>console.warn('Wood texture could not be loaded:',err));
 cube(14,6,.2,mat(0x35283b),0,2.8,-5.6);cube(.2,6,11,mat(0x302638),-6.9,2.8,0);cube(.2,6,11,mat(0x302638),6.9,2.8,0);
 const rug=cube(5,.06,4,mat(0x76536c),0,.015,.7);rug.position.y=-.005;
 cube(4.4,.45,3.5,mat(0x5d3b50),0,.35,-.1);cube(4.2,.18,3.3,mat(0xe7dbe2),0,.66,-.1);
