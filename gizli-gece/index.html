@@ -75,6 +75,7 @@ const woman=fallbackPerson(-.78,0x8e4d70,0x3a2429,-.2),man=fallbackPerson(.78,0x
 woman.visible=false;man.visible=false;
 function loadRealCharacter(url,x,turn,fallback){
  const loader=new GLTFLoader();
+ loader.setCrossOrigin('anonymous');
  loader.load(url,gltf=>{
   const model=gltf.scene;model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
@@ -89,7 +90,7 @@ function loadRealCharacter(url,x,turn,fallback){
   fallback.visible=false;
  },undefined,error=>{console.error('Real character GLB could not load:',url,error);fallback.visible=true});
 }
-loadRealCharacter('https://mint.gg/free-3d-models/download/realistic-female-character.glb',-.72,-.12,woman);
+loadRealCharacter('https://cdn.mint.gg/owned-artifacts/66e2c9b3078ec18a6d13e050da17e2ae2d26496ead6a54cd25b0e6bf119a56bc',-.72,-.12,woman);
 loadRealCharacter('https://mint.gg/free-3d-models/download/realistic-male-character.glb',.72,.12,man);
 // A softly folded duvet covers the lower half of the bed and both characters.
 const duvet=new THREE.Mesh(new THREE.BoxGeometry(3.8,.48,1.82),new THREE.MeshStandardMaterial({color:0xd9cbd6,roughness:.96}));duvet.position.set(0,.98,.98);duvet.castShadow=true;duvet.receiveShadow=true;scene.add(duvet);
