@@ -20,7 +20,7 @@ button.secondary{background:#342737}button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="brand">GİZLİ GECE</div><div id="subtitle">3D SİNEMATİK HİKÂYE · BÖLÜM 01</div>
-<div id="tip">Sürükle: kamerayı döndür</div>
+<div id="tip">Kamera: yatağın üstünden görünüm</div>
 <div id="dialogue" role="status">Gece sessiz. İki yetişkin karakter yeni bir konuşmaya başlamak üzere.</div>
 <div id="controls"><button id="talk">Konuş</button><button id="next" class="secondary">Sonraki sahne</button><button id="reset" class="secondary">Kamerayı sıfırla</button></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
@@ -30,7 +30,7 @@ import * as CANNON from 'cannon-es';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x17121e);scene.fog=new THREE.Fog(0x17121e,10,25);
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});physics.broadphase=new CANNON.SAPBroadphase(physics);physics.allowSleep=true;const physicsMaterial=new CANNON.Material('room');physics.addContactMaterial(new CANNON.ContactMaterial(physicsMaterial,physicsMaterial,{friction:.78,restitution:.025}));
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,80);camera.position.set(0,4.2,8.7);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,80);camera.up.set(0,0,-1);camera.position.set(0,9.5,.001);camera.lookAt(0,0,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe9d8f0,0x352638,1.6));
 const warm=new THREE.PointLight(0xffb18d,42,13);warm.position.set(-3,4,2);warm.castShadow=true;scene.add(warm);
@@ -105,7 +105,7 @@ addEventListener('pointerup',()=>drag=false);
 addEventListener('pointermove',e=>{if(!drag)return;orbit+=(e.clientX-lastX)*.006;lastX=e.clientX});
 const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),1/30);const t=clock.elapsedTime;physics.step(1/60,dt,3);for(const item of [duvetPhysics,...pillowPhysics]){item.mesh.position.copy(item.body.position);item.mesh.quaternion.copy(item.body.quaternion)}woman.position.y=.82+Math.sin(t*1.1)*.012;man.position.y=.82+Math.sin(t*1.1+1)*.012;warm.intensity=(romanceActive?30:40)+Math.sin(t*1.7)*2;
- const r=8.7;const target=new THREE.Vector3(Math.sin(orbit)*r,4.1,Math.cos(orbit)*r);camera.position.lerp(target,.045);camera.lookAt(0,1.2,-.1);renderer.render(scene,camera)}
+ camera.position.set(0,9.5,.001);camera.lookAt(0,0,0);renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
