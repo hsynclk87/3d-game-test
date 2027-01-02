@@ -61,7 +61,7 @@ function person(x,shirt,hairColor,turn){const g=new THREE.Group();const skin=mat
  const cap=new THREE.Mesh(new THREE.SphereGeometry(.30,20,12,0,Math.PI*2,0,Math.PI*.58),hair);cap.position.set(0,2.0,0);g.add(cap);
  const armGeo=new THREE.CapsuleGeometry(.105,.52,5,10);
  for(const side of [-1,1]){const arm=new THREE.Mesh(armGeo,cloth);arm.position.set(side*.39,1.12,.01);arm.rotation.z=side*-.28;g.add(arm)}
- g.position.set(x,.72,-.15);g.rotation.y=turn;scene.add(g);return g}
+ g.position.set(x,.82,.8);g.rotation.set(-Math.PI/2,turn,0);g.scale.setScalar(.72);scene.add(g);return g}
 const woman=person(-.78,0x8e4d70,0x3a2429,-.2),man=person(.78,0x405a79,0x30251f,.2);
 // A softly folded duvet covers the lower half of the bed and both characters.
 const duvet=new THREE.Mesh(new THREE.BoxGeometry(3.8,.48,2.05),new THREE.MeshStandardMaterial({color:0xd9cbd6,roughness:.96}));duvet.position.set(0,.98,.28);duvet.castShadow=true;duvet.receiveShadow=true;scene.add(duvet);
@@ -78,7 +78,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX
 addEventListener('pointerup',()=>drag=false);
 addEventListener('pointermove',e=>{if(!drag)return;orbit+=(e.clientX-lastX)*.006;lastX=e.clientX});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),1/30);const t=clock.elapsedTime;physics.step(1/60,dt,3);for(const item of [duvetPhysics,...pillowPhysics]){item.mesh.position.copy(item.body.position);item.mesh.quaternion.copy(item.body.quaternion)}woman.position.y=.72+Math.sin(t*1.1)*.018;man.position.y=.72+Math.sin(t*1.1+1)*.018;warm.intensity=(romanceActive?30:40)+Math.sin(t*1.7)*2;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),1/30);const t=clock.elapsedTime;physics.step(1/60,dt,3);for(const item of [duvetPhysics,...pillowPhysics]){item.mesh.position.copy(item.body.position);item.mesh.quaternion.copy(item.body.quaternion)}woman.position.y=.82+Math.sin(t*1.1)*.012;man.position.y=.82+Math.sin(t*1.1+1)*.012;warm.intensity=(romanceActive?30:40)+Math.sin(t*1.7)*2;
  const r=8.7;const target=new THREE.Vector3(Math.sin(orbit)*r,4.1,Math.cos(orbit)*r);camera.position.lerp(target,.045);camera.lookAt(0,1.2,-.1);renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
