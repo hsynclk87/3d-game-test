@@ -27,6 +27,7 @@ button.secondary{background:#342737}button:active{transform:scale(.97)}
 <script type="module">
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x17121e);scene.fog=new THREE.Fog(0x17121e,10,25);
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});physics.broadphase=new CANNON.SAPBroadphase(physics);physics.allowSleep=true;const physicsMaterial=new CANNON.Material('room');physics.addContactMaterial(new CANNON.ContactMaterial(physicsMaterial,physicsMaterial,{friction:.78,restitution:.025}));
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,80);camera.position.set(0,4.2,8.7);
@@ -45,8 +46,16 @@ texLoader.load('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_flo
 },undefined,err=>console.warn('Wood texture could not be loaded:',err));
 cube(14,6,.2,mat(0x35283b),0,2.8,-5.6);cube(.2,6,11,mat(0x302638),-6.9,2.8,0);cube(.2,6,11,mat(0x302638),6.9,2.8,0);
 const rug=cube(5,.06,4,mat(0x76536c),0,.015,.7);rug.position.y=-.005;
-cube(4.4,.45,3.5,mat(0x5d3b50),0,.35,-.1);cube(4.2,.18,3.3,mat(0xe7dbe2),0,.66,-.1);
-cube(4.4,1.1,.28,mat(0x79516b),0,.9,-1.9);
+const oldBedBase=cube(4.4,.45,3.5,mat(0x5d3b50),0,.35,-.1);const oldMattress=cube(4.2,.18,3.3,mat(0xe7dbe2),0,.66,-.1);
+const oldHeadboard=cube(4.4,1.1,.28,mat(0x79516b),0,.9,-1.9);
+// CC0 realistic double bed asset; if the remote model is unavailable, the procedural bed remains visible.
+const bedLoader=new GLTFLoader();
+bedLoader.load('https://mint.gg/free-3d-models/download/double-bed-with-headboard.glb',gltf=>{
+  oldBedBase.visible=false;oldMattress.visible=false;oldHeadboard.visible=false;
+  const bedAsset=gltf.scene;bedAsset.scale.setScalar(2.0);bedAsset.position.set(0,-.48,-.1);
+  bedAsset.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  scene.add(bedAsset);
+},undefined,error=>console.warn('CC0 bed asset could not be loaded; using procedural bed:',error));
 const pillowMeshes=[];for(const x of [-1.45,1.45]){const pillow=cube(1.15,.2,.8,mat(0xf3e8ec),x,.82,-1.15);pillow.rotation.y=x*.08;pillowMeshes.push(pillow)}
 cube(1.1,.75,.9,mat(0x493344),-3,.38,-2.4);cube(1.1,.75,.9,mat(0x493344),3,.38,-2.4);
 const lampBase=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,.12,24),mat(0x987b64,.3,.6));lampBase.position.set(-3, .82,-2.4);scene.add(lampBase);
