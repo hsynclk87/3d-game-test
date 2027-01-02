@@ -78,20 +78,22 @@ function loadRealCharacter(url,x,turn,fallback){
  loader.load(url,gltf=>{
   const model=gltf.scene;model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-  const height=Math.max(size.x,size.y,size.z);const scale=1.55/height;
+  const height=Math.max(size.x,size.y,size.z);const scale=1.48/height;
+  const center=bounds.getCenter(new THREE.Vector3());
   model.scale.setScalar(scale);
-  model.position.y=-bounds.min.y*scale;
+  // Center the imported model before laying it horizontally to avoid floating or buried poses.
+  model.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.DoubleSide}}});
   const pose=new THREE.Group();pose.add(model);pose.rotation.x=-Math.PI/2;pose.rotation.z=turn;
-  pose.position.set(x,.88,.88);scene.add(pose);
+  pose.position.set(x,.82,.42);scene.add(pose);
   fallback.visible=false;
  },undefined,error=>{console.error('Real character GLB could not load:',url,error);fallback.visible=true});
 }
 loadRealCharacter('https://mint.gg/free-3d-models/download/realistic-female-character.glb',-.72,-.12,woman);
 loadRealCharacter('https://mint.gg/free-3d-models/download/realistic-male-character.glb',.72,.12,man);
 // A softly folded duvet covers the lower half of the bed and both characters.
-const duvet=new THREE.Mesh(new THREE.BoxGeometry(3.8,.48,2.05),new THREE.MeshStandardMaterial({color:0xd9cbd6,roughness:.96}));duvet.position.set(0,.98,.72);duvet.castShadow=true;duvet.receiveShadow=true;scene.add(duvet);
-const seam=new THREE.Mesh(new THREE.BoxGeometry(3.82,.025,.035),mat(0xbca8b7));seam.position.set(0,1.225,.69);scene.add(seam);
+const duvet=new THREE.Mesh(new THREE.BoxGeometry(3.8,.48,1.82),new THREE.MeshStandardMaterial({color:0xd9cbd6,roughness:.96}));duvet.position.set(0,.98,.98);duvet.castShadow=true;duvet.receiveShadow=true;scene.add(duvet);
+const seam=new THREE.Mesh(new THREE.BoxGeometry(3.82,.025,.035),mat(0xbca8b7));seam.position.set(0,1.225,.95);scene.add(seam);
 function addStaticBox(x,y,z,hx,hy,hz){const b=new CANNON.Body({mass:0,material:physicsMaterial,shape:new CANNON.Box(new CANNON.Vec3(hx,hy,hz))});b.position.set(x,y,z);physics.addBody(b)}addStaticBox(0,-.16,0,7,.125,7);addStaticBox(0,.66,-.1,2.2,.09,1.75);function addDynamicBox(mesh,mass,hx,hy,hz){const b=new CANNON.Body({mass,material:physicsMaterial,shape:new CANNON.Box(new CANNON.Vec3(hx,hy,hz)),linearDamping:.22,angularDamping:.72});b.position.set(mesh.position.x,mesh.position.y,mesh.position.z);b.quaternion.setFromEuler(mesh.rotation.x,mesh.rotation.y,mesh.rotation.z);b.allowSleep=true;b.sleepSpeedLimit=.12;b.sleepTimeLimit=.6;physics.addBody(b);return {mesh,body:b}}const duvetPhysics=addDynamicBox(duvet,2.8,1.9,.24,1.025);const pillowPhysics=pillowMeshes.map(p=>addDynamicBox(p,.55,.575,.1,.4));
 const floorLamp=new THREE.Group();floorLamp.position.set(4.8,0,1.8);scene.add(floorLamp);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.2,12),mat(0x8e7868,.35,.6));pole.position.y=1.1;floorLamp.add(pole);const bulb=new THREE.PointLight(0xffc49a,18,7);bulb.position.y=2.25;floorLamp.add(bulb);
 const dialogues=['Kadın: Bu gece her şey çok sakin… Biraz konuşalım mı?','Erkek: Tabii. Seninle burada olmak güzel.','Kadın: Sana biraz daha yakın olmak istiyorum.','Erkek: Ben de. Yalnızca ikimiz, acelemiz olmadan.','Kadın: O zaman ışığı biraz kısalım…','Erkek: Gel yanıma. Bu an ikimize ait.'];
