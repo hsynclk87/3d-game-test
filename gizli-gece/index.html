@@ -62,8 +62,8 @@ const lampBase=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,.12,24),mat(0x98
 const shade=new THREE.Mesh(new THREE.ConeGeometry(.32,.48,24,1,true),new THREE.MeshStandardMaterial({color:0xd7a68b,side:THREE.DoubleSide,roughness:.8}));shade.position.set(-3,1.25,-2.4);scene.add(shade);
 const windowFrame=cube(2.4,2.8,.12,mat(0x252b3c),3.9,2.8,-5.43);const windowGlass=cube(2.18,2.55,.04,new THREE.MeshBasicMaterial({color:0x27304d}),3.9,2.8,-5.34);
 for(let i=0;i<18;i++){const star=new THREE.Mesh(new THREE.SphereGeometry(.018,8,8),new THREE.MeshBasicMaterial({color:0xf3d8c5}));star.position.set(3.0+Math.random()*1.8,1.8+Math.random()*2,-5.29);scene.add(star)}
-// Stylized, fully clothed adult characters. The blanket keeps the opening scene non-explicit.
-function person(x,shirt,hairColor,turn){const g=new THREE.Group();const skin=mat(0xd9a98f),cloth=mat(shirt),hair=mat(hairColor);
+// Real, textured adult human GLB assets (CC0 1.0). The simple meshes remain only as a network-failure fallback.
+function fallbackPerson(x,shirt,hairColor,turn){const g=new THREE.Group();const skin=mat(0xd9a98f),cloth=mat(shirt),hair=mat(hairColor);
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.72,6,12),cloth);torso.position.y=1.05;g.add(torso);
  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,.2,12),skin);neck.position.y=1.58;g.add(neck);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.29,24,18),skin);head.position.y=1.88;g.add(head);
@@ -71,7 +71,24 @@ function person(x,shirt,hairColor,turn){const g=new THREE.Group();const skin=mat
  const armGeo=new THREE.CapsuleGeometry(.105,.52,5,10);
  for(const side of [-1,1]){const arm=new THREE.Mesh(armGeo,cloth);arm.position.set(side*.39,1.12,.01);arm.rotation.z=side*-.28;g.add(arm)}
  g.position.set(x,.82,.8);g.rotation.set(-Math.PI/2,turn,0);g.scale.setScalar(.72);scene.add(g);return g}
-const woman=person(-.78,0x8e4d70,0x3a2429,-.2),man=person(.78,0x405a79,0x30251f,.2);
+const woman=fallbackPerson(-.78,0x8e4d70,0x3a2429,-.2),man=fallbackPerson(.78,0x405a79,0x30251f,.2);
+woman.visible=false;man.visible=false;
+function loadRealCharacter(url,x,turn,fallback){
+ const loader=new GLTFLoader();
+ loader.load(url,gltf=>{
+  const model=gltf.scene;model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+  const height=Math.max(size.x,size.y,size.z);const scale=1.55/height;
+  model.scale.setScalar(scale);
+  model.position.y=-bounds.min.y*scale;
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.DoubleSide}}});
+  const pose=new THREE.Group();pose.add(model);pose.rotation.x=-Math.PI/2;pose.rotation.z=turn;
+  pose.position.set(x,.88,.88);scene.add(pose);
+  fallback.visible=false;
+ },undefined,error=>{console.error('Real character GLB could not load:',url,error);fallback.visible=true});
+}
+loadRealCharacter('https://mint.gg/free-3d-models/download/realistic-female-character.glb',-.72,-.12,woman);
+loadRealCharacter('https://mint.gg/free-3d-models/download/realistic-male-character.glb',.72,.12,man);
 // A softly folded duvet covers the lower half of the bed and both characters.
 const duvet=new THREE.Mesh(new THREE.BoxGeometry(3.8,.48,2.05),new THREE.MeshStandardMaterial({color:0xd9cbd6,roughness:.96}));duvet.position.set(0,.98,.72);duvet.castShadow=true;duvet.receiveShadow=true;scene.add(duvet);
 const seam=new THREE.Mesh(new THREE.BoxGeometry(3.82,.025,.035),mat(0xbca8b7));seam.position.set(0,1.225,.69);scene.add(seam);
