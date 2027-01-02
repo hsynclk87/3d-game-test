@@ -65,17 +65,17 @@ const woman=person(-.78,0x8e4d70,0x3a2429,-.2),man=person(.78,0x405a79,0x30251f,
 const duvet=new THREE.Mesh(new THREE.BoxGeometry(3.8,.48,2.05),new THREE.MeshStandardMaterial({color:0xd9cbd6,roughness:.96}));duvet.position.set(0,.98,.28);duvet.castShadow=true;duvet.receiveShadow=true;scene.add(duvet);
 const seam=new THREE.Mesh(new THREE.BoxGeometry(3.82,.025,.035),mat(0xbca8b7));seam.position.set(0,1.225,.25);scene.add(seam);
 const floorLamp=new THREE.Group();floorLamp.position.set(4.8,0,1.8);scene.add(floorLamp);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.2,12),mat(0x8e7868,.35,.6));pole.position.y=1.1;floorLamp.add(pole);const bulb=new THREE.PointLight(0xffc49a,18,7);bulb.position.y=2.25;floorLamp.add(bulb);
-const dialogues=['Kadın: Bu gece her şey çok sakin… Biraz konuşalım mı?','Erkek: Tabii. Seninle burada olmak güzel.','Kadın: Önce birbirimizi dinleyelim. Acelemiz yok.','Erkek: Kesinlikle. İkimiz de rahat ve mutlu hissetmeliyiz.'];
-let line=0,sceneMode=0,drag=false,lastX=0,orbit=0;
+const dialogues=['Kadın: Bu gece her şey çok sakin… Biraz konuşalım mı?','Erkek: Tabii. Seninle burada olmak güzel.','Kadın: Sana biraz daha yakın olmak istiyorum.','Erkek: Ben de. Yalnızca ikimiz, acelemiz olmadan.','Kadın: O zaman ışığı biraz kısalım…','Erkek: Gel yanıma. Bu an ikimize ait.'];
+let line=0,sceneMode=0,drag=false,lastX=0,orbit=0,romanceActive=false;
 const dialogue=document.querySelector('#dialogue');
 document.querySelector('#talk').addEventListener('click',()=>{dialogue.textContent=dialogues[line++%dialogues.length]});
-document.querySelector('#next').addEventListener('click',()=>{sceneMode=(sceneMode+1)%3;dialogue.textContent=['Sahne 1: Sıcak ışıkta sakin bir sohbet.','Sahne 2: Kamera karakterlerin yüzlerine doğru yaklaşıyor.','Sahne 3: İkisi de gülümseyerek geceye devam ediyor.'][sceneMode]});
+document.querySelector('#next').addEventListener('click',()=>{sceneMode=(sceneMode+1)%3;romanceActive=sceneMode===2;dialogue.textContent=['Sahne 1: Sıcak ışıkta sakin bir sohbet.','Sahne 2: Birbirlerine sokulup sevgiyle sarılıyorlar.','Sahne 3: Işıklar loşlaşıyor; yorganın altında yakınlaşıp geceyi baş başa geçiriyorlar. Kamera mahremiyetlerine saygı duyarak uzaklaşıyor.'][sceneMode]});
 document.querySelector('#reset').addEventListener('click',()=>{orbit=0;dialogue.textContent='Kamera başlangıç konumuna döndü.'});
 renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX});
 addEventListener('pointerup',()=>drag=false);
 addEventListener('pointermove',e=>{if(!drag)return;orbit+=(e.clientX-lastX)*.006;lastX=e.clientX});
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();woman.position.y=.72+Math.sin(t*1.1)*.018;man.position.y=.72+Math.sin(t*1.1+1)*.018;warm.intensity=40+Math.sin(t*1.7)*2;
+function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();woman.position.y=.72+Math.sin(t*1.1)*.018;man.position.y=.72+Math.sin(t*1.1+1)*.018;duvet.position.y=.98+(romanceActive?Math.sin(t*3.1)*.045:Math.sin(t*1.1)*.008);duvet.rotation.z=romanceActive?Math.sin(t*2.2)*.012:0;warm.intensity=(romanceActive?30:40)+Math.sin(t*1.7)*2;
  const r=8.7;const target=new THREE.Vector3(Math.sin(orbit)*r,4.1,Math.cos(orbit)*r);camera.position.lerp(target,.045);camera.lookAt(0,1.2,-.1);renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
